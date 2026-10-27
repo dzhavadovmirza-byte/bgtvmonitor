@@ -296,6 +296,31 @@ setInterval(checkTakbeerSchedule, 1000);
 
 setInterval(fetchPrayerTimes, 60000);
 
+// ── Nightly reload ─────────────────────────────────────
+// Kiosk TVs keep this page open for days. The Xiaomi TV box (2 GB) slowly
+// piles up WebView memory until Android's low-memory killer closes the app;
+// a fresh page once a night hands it all back, and picks up a new deploy too.
+// 03:30 Dubai never touches a prayer (Fajr is 04:10 at the earliest). Reload
+// only once the server answers, so a TV that lost its network keeps the board
+// it has rather than landing on a browser error page.
+var PAGE_LOADED_AT = Date.now();
+var NIGHTLY_RELOAD_MIN = 3 * 60 + 30;
+
+function checkNightlyReload() {
+  var now = getDubaiNow();
+  if (now.getHours() * 60 + now.getMinutes() !== NIGHTLY_RELOAD_MIN) return;
+  if (Date.now() - PAGE_LOADED_AT < 3600000) return; // this page is the reload
+  if (isAzanBusy() || takbeerPlaying) return;
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", "/?alive=" + Date.now(), true);
+  xhr.timeout = 10000;
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState === 4 && xhr.status === 200) window.location.reload();
+  };
+  try { xhr.send(); } catch (e) {}
+}
+setInterval(checkNightlyReload, 30000);
+
 var POLL_MS = 1000;
 var SYMBOLS = ["XAU", "XAG"];
 var CHART_COLORS = {
@@ -450,9 +475,17 @@ function drawChart(symbol, history) {
   var W = rect.width;
   var H = rect.height;
 
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.scale(dpr, dpr);
+  // Resize the backing store only when the box actually changed. Assigning
+  // canvas.width reallocates it (and its GPU texture) even with the same value,
+  // and animLoop redraws both charts 10 times a second — on the 2 GB TV box
+  // that was 20 reallocations a second, around the clock.
+  var bw = Math.round(W * dpr);
+  var bh = Math.round(H * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   var values = [];
   var timestamps = [];
@@ -495,7 +528,12 @@ function drawChart(symbol, history) {
   function toX(idx) { return pad.l + idx * xStep; }
   function toY(v) { var c = v < min ? min : v > max ? max : v; return pad.t + cH - ((c - min) / range) * cH; }
 
-  ctx.clearRect(0, 0, W, H);
+  // The canvas is no longer wiped by a resize, so clear every device pixel —
+  // W*dpr can be fractional and would leave a sliver of the previous frame.
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
 
   // Grid lines
   ctx.strokeStyle = "rgba(255, 255, 255, 0.025)";
@@ -653,10 +691,17 @@ function getDayLabels(timestamps, count) {
 
 // ── Pulse animation ────────────────────────────────────
 var lastChartDraw = 0;
+function overlayShown() {
+  var a = document.getElementById("prayerPopup");
+  var b = document.getElementById("takbeerBanner");
+  return (a && a.className.indexOf("is-visible") >= 0) ||
+         (b && b.className.indexOf("is-visible") >= 0);
+}
 function animLoop() {
   pulsePhase += 0.08;
   var now = Date.now();
-  if (now - lastChartDraw > 100 && lastData) {
+  // The azan / takbeer overlay covers the charts — don't redraw them under it.
+  if (now - lastChartDraw > 100 && lastData && !overlayShown()) {
     lastChartDraw = now;
     for (var s = 0; s < SYMBOLS.length; s++) {
       var sym = SYMBOLS[s];

@@ -26,38 +26,21 @@
 
 body {
   min-height: 100vh;
-  background: var(--bg);
+  /* Gold and silver corner glows. They used to be two 600px circles with
+   * filter: blur(120px) and an endless pulse. On the Xiaomi TV box (2 GB RAM,
+   * devicePixelRatio 2) the blur made them 2640x2640 and 2440x2440 GPU layers —
+   * ~50 MB of video memory for a barely visible glow — and Android's
+   * low-memory killer kept closing the board, mostly mid-azan when the popup
+   * added its own layers on top. As background gradients they need no layer. */
+  background:
+    radial-gradient(circle at 200px 100px, rgba(232, 185, 49, 0.05) 0, rgba(232, 185, 49, 0) 540px),
+    radial-gradient(circle at calc(100% - 170px) calc(100% - 100px), rgba(168, 184, 208, 0.04) 0, rgba(168, 184, 208, 0) 490px),
+    var(--bg);
   color: var(--text);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-}
-
-/* ── Background glows ──────────────────────────────────── */
-.bg-glow {
-  position: fixed;
-  border-radius: 50%;
-  filter: blur(120px);
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.5;
-  animation: glowPulse 8s ease-in-out infinite alternate;
-}
-.bg-glow--gold {
-  width: 600px; height: 600px;
-  top: -200px; left: -100px;
-  background: radial-gradient(circle, var(--gold-glow), transparent 70%);
-}
-.bg-glow--silver {
-  width: 500px; height: 500px;
-  bottom: -150px; right: -80px;
-  background: radial-gradient(circle, var(--silver-glow), transparent 70%);
-  animation-delay: 4s;
-}
-@keyframes glowPulse {
-  0% { opacity: 0.3; transform: scale(1); }
-  100% { opacity: 0.6; transform: scale(1.15); }
 }
 
 /* ── Layout ────────────────────────────────────────────── */
@@ -476,9 +459,11 @@ body {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(6, 14, 36, 0.75);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  /* Denser instead of backdrop-filter: a full-screen backdrop blur re-blurs the
+   * whole board (live charts, ticker) every frame for the 3+ minutes of the
+   * azan, and its extra full-screen surfaces were what pushed the TV box over
+   * its memory limit. */
+  background: rgba(6, 14, 36, 0.9);
   align-items: center;
   justify-content: center;
   animation: popupFadeIn 0.5s ease;
@@ -584,21 +569,21 @@ body {
 
 
 /* ── Eid Takbeer popup (full overlay, centered, spectacular) ── */
+/* display:none while hidden, not opacity:0 — an invisible overlay still kept
+ * its backdrop blur, glow and endless float animation alive all year round
+ * (two more GPU layers, ~18 MB on the TV box) for a banner shown a few days
+ * around Eid. */
 .takbeer-popup {
   position: fixed; inset: 0;
   z-index: 10000;
-  display: flex; align-items: center; justify-content: center;
-  opacity: 0; pointer-events: none;
-  transition: opacity .55s ease;
+  display: none; align-items: center; justify-content: center;
 }
-.takbeer-popup.is-visible { opacity: 1; pointer-events: auto; }
+.takbeer-popup.is-visible { display: flex; animation: popupFadeIn .55s ease; }
 
 .takbeer-popup__backdrop {
   position: absolute; inset: 0;
   background:
-    radial-gradient(ellipse at center, rgba(20,55,40,0.55) 0%, rgba(0,0,0,0.85) 75%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+    radial-gradient(ellipse at center, rgba(20,55,40,0.7) 0%, rgba(0,0,0,0.9) 75%);
 }
 
 .takbeer-popup__card {
@@ -620,8 +605,7 @@ body {
 .takbeer-popup__glow {
   position: absolute; inset: -40px;
   border-radius: 32px;
-  background: radial-gradient(circle at 50% 50%, rgba(255,215,120,0.35), rgba(255,215,120,0) 60%);
-  filter: blur(20px);
+  background: radial-gradient(circle at 50% 50%, rgba(255,215,120,0.3), rgba(255,215,120,0) 70%);
   z-index: -1;
   animation: takbeerPulse 3.2s ease-in-out infinite;
 }
