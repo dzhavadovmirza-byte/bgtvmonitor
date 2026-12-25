@@ -24,8 +24,10 @@ services:
       - GATEWAY_READONLY_TOKEN=${GATEWAY_READONLY_TOKEN:?missing — put it in /opt/bgtvmonitor/.env}
     volumes:
       - bgtv-priceapi-data:/data
+    # fixgw: to the gateway, for prices. edge: where the platform's Caddy finds us.
     networks:
       - fixgw
+      - edge
     deploy:
       resources:
         limits:
@@ -50,3 +52,7 @@ networks:
   fixgw:
     external: true
     name: fixgw
+  # Also the platform's: its Caddy sits here, away from the gateway.
+  edge:
+    external: true
+    name: fixgw-edge
